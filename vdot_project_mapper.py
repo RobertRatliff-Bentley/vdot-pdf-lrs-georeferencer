@@ -1762,7 +1762,7 @@ QCheckBox::indicator:checked { border: 1px solid %(accent)s; border-radius: 4px;
 QSlider::groove:horizontal { height: 4px; background: %(groove)s; border-radius: 2px; }
 QSlider::handle:horizontal { background: %(accent)s; width: 14px; margin: -6px 0; border-radius: 7px; }
 QSlider::sub-page:horizontal { background: %(accent)s; border-radius: 2px; }
-QProgressBar { background: %(input_bg)s; border: 1px solid %(border)s; border-radius: 6px; height: 10px; text-align: center; color: transparent; }
+QProgressBar { background: %(input_bg)s; border: 1px solid %(border)s; border-radius: 7px; min-height: 16px; max-height: 16px; text-align: center; color: %(text)s; font-size: 8pt; font-weight: 600; }
 QProgressBar::chunk { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 %(accent)s, stop:1 %(chunk2)s); border-radius: 6px; }
 QFrame#statusbar { background: %(statusbar)s; border-top: 1px solid %(border)s; }
 QFrame#viewbar { background: %(viewbar)s; border-bottom: 1px solid %(border)s; }
@@ -2765,6 +2765,8 @@ class GeorefWindow(QtWidgets.QWidget):
         self.progress.setFixedWidth(260)
         self.progress.setRange(0, 1)
         self.progress.setValue(0)
+        self.progress.setFormat("%p%")
+        self.progress.setTextVisible(False)
         row.addWidget(self.progress)
         self.bt_log = QtWidgets.QPushButton("Log ▾")
         self.bt_log.setObjectName("tool")
@@ -2851,6 +2853,7 @@ class GeorefWindow(QtWidgets.QWidget):
                 QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.BusyCursor)
                 outer.progress.setRange(0, maximum)
                 outer.progress.setValue(0)
+                outer.progress.setTextVisible(True)
                 outer.log(msg)
                 outer.pump()
                 return self_
@@ -2863,6 +2866,7 @@ class GeorefWindow(QtWidgets.QWidget):
                     outer.view.setEnabled(True)
                     outer.progress.setRange(0, 1)
                     outer.progress.setValue(1 if et is None else 0)
+                    outer.progress.setTextVisible(et is None)
                 if et is not None:
                     outer.log("%s" % ev, "err")
                     _log_console("".join(traceback.format_exception(et, ev, tb)))

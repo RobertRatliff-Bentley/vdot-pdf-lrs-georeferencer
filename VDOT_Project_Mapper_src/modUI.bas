@@ -489,10 +489,12 @@ Public Sub BuildUI(ByVal frm As Object)
     Set o = Add(mF, "Forms.Label.1", "lnStatus", "line", 0, 600, 800, 1)
     o.BackStyle = 1
     Add f, "Forms.Label.1", "lblStatus", "status", 14, 9, 400, 14, "Ready"
-    Set o = Add(f, "Forms.Label.1", "lblProgTrack", "progtrack", 420, 11, 195, 9, "", "", False)
+    Set o = Add(f, "Forms.Label.1", "lblProgTrack", "progtrack", 420, 8, 195, 15, "", "", False)
     o.BackStyle = 1: o.BorderStyle = 1
-    Set o = Add(f, "Forms.Label.1", "lblProgFill", "progfill", 421, 12, 0, 7, "", "", False)
+    Set o = Add(f, "Forms.Label.1", "lblProgFill", "progfill", 421, 9, 0, 13, "", "", False)
     o.BackStyle = 1: o.Visible = False
+    Set o = Add(f, "Forms.Label.1", "lblProgPct", "progpct", 420, 9, 195, 13, "", "", False)
+    o.BackStyle = 0: o.TextAlign = 2: SetFont o, 8, True
     AddBtn f, "btnLog", "Log  " & ChrW(&H25BE), "tool", 640, 5, 60, 20
     Set o = Add(f, "Forms.TextBox.1", "txtLog", "log", 14, 30, 700, LOG_H - 6)
     o.MultiLine = True: o.WordWrap = True: o.ScrollBars = 2: o.Locked = True
@@ -586,6 +588,7 @@ Public Sub Layout()
     MoveBtn "btnLog", x, 5
     C("lblProgTrack").Left = x - 12 - 195
     C("lblProgFill").Left = x - 12 - 194
+    C("lblProgPct").Left = x - 12 - 195
     C("lblStatus").Width = x - 12 - 195 - 14 - 10
     C("txtLog").Width = W - 28
     C("txtLog").Height = LOG_H - 6
@@ -727,6 +730,7 @@ Public Sub ApplyTheme(ByVal theme As String)
             Case "status": o.ForeColor = PalC("info")
             Case "progtrack": o.BackColor = PalC("input_bg"): o.BorderColor = PalC("border")
             Case "progfill": o.BackColor = PalC("accent")
+            Case "progpct": o.ForeColor = PalC("text")
         End Select
         On Error GoTo 0
     Next
@@ -973,24 +977,29 @@ Public Sub BusyOff()
         C("fraSide").Enabled = True
         C("imgView").Enabled = True
         mF.MousePointer = 0
-        ShowProgress IIf(mBusyErr, 0, 1)
+        ShowProgress IIf(mBusyErr, 0, 1), Not mBusyErr
     End If
     If FormIsOpen() Then UpdateState
 End Sub
 
-Private Sub ShowProgress(ByVal frac As Double)
-    Dim f As Object, tw As Single
+Private Sub ShowProgress(ByVal frac As Double, Optional ByVal showPct As Boolean = True)
+    Dim f As Object, tw As Single, p As Object
     If Not Has("lblProgFill") Then Exit Sub
     Set f = C("lblProgFill")
     tw = C("lblProgTrack").Width - 2
+    If Has("lblProgPct") Then Set p = C("lblProgPct")
     If frac < 0 Then
         f.Visible = True: f.Width = tw * 0.3      ' indeterminate
+        If Not p Is Nothing Then p.Caption = "Working" & ChrW(&H2026)
     ElseIf frac <= 0 Then
         f.Visible = False
+        If Not p Is Nothing Then p.Caption = IIf(showPct, "0%", "")
     Else
         If frac > 1 Then frac = 1
         f.Width = tw * frac: f.Visible = True
+        If Not p Is Nothing Then p.Caption = IIf(showPct, CStr(CLng(frac * 100)) & "%", "")
     End If
+    If Not p Is Nothing Then p.ZOrder 0
 End Sub
 
 Public Sub SetProgress(ByVal n As Long)

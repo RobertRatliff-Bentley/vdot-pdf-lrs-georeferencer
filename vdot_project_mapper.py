@@ -1911,6 +1911,8 @@ class MapView(QtWidgets.QGraphicsView):
         self._pending_item = None
         self._hover_item = None
         self._band_item = None
+        self._target_item = None
+        self._tie_press = None
         self._piv = None
         self._drag_y = 0
         self._dmode = 0
@@ -2019,7 +2021,8 @@ class MapView(QtWidgets.QGraphicsView):
 
     def cancel_pending(self):
         self._pending_world = None
-        for name in ("_pending_item", "_hover_item", "_band_item"):
+        self._tie_press = None
+        for name in ("_pending_item", "_hover_item", "_band_item", "_target_item"):
             self._clear_item(name)
 
     def _clear_item(self, name):
@@ -2034,11 +2037,14 @@ class MapView(QtWidgets.QGraphicsView):
         if self._pending_world is not None:
             src = apply_G(self.owner.G, self._pending_world[None, :])[0]
             if self._band_item is None:
-                pen = QtGui.QPen(QtGui.QColor("#f472b6"), 1.5, QtCore.Qt.DashLine)
+                pen = QtGui.QPen(QtGui.QColor("#f472b6"), 2.0, QtCore.Qt.DashLine)
                 pen.setCosmetic(True)
                 self._band_item = self.scene().addLine(0, 0, 0, 0, pen)
                 self._band_item.setZValue(20)
             self._band_item.setLine(src[0], src[1], p[0], p[1])
+            if self._target_item is None:
+                self._target_item = self._target_marker()
+            self._target_item.setPos(p[0], p[1])
             return
         w = self.owner.nearest_overlay_vertex(p, self.TIE_TOL_PX / max(1e-9, self.transform().m11()))
         if w is None:
@@ -2071,6 +2077,28 @@ class MapView(QtWidgets.QGraphicsView):
             t.setPos(p[0] + 2, p[1] + 2)
             t.setZValue(22)
             self.pin_items.append(t)
+
+    def _target_marker(self):
+        """PDF-side tie target that rides on the cursor tip: gapped crosshair with a centre dot."""
+        path = QtGui.QPainterPath()
+        for (x0, y0, x1, y1) in ((-22, 0, -6, 0), (6, 0, 22, 0), (0, -22, 0, -6), (0, 6, 0, 22)):
+            path.moveTo(x0, y0)
+            path.lineTo(x1, y1)
+        grp = QtWidgets.QGraphicsItemGroup()
+        for col, w in (("#111827", 5.0), ("#f472b6", 3.0)):
+            it = QtWidgets.QGraphicsPathItem(path)
+            pen = QtGui.QPen(QtGui.QColor(col), w)
+            pen.setCosmetic(True)
+            it.setPen(pen)
+            grp.addToGroup(it)
+        dot = QtWidgets.QGraphicsEllipseItem(-3, -3, 6, 6)
+        dot.setPen(QtGui.QPen(QtGui.QColor("#111827"), 1))
+        dot.setBrush(QtGui.QColor("#f472b6"))
+        grp.addToGroup(dot)
+        grp.setFlag(QtWidgets.QGraphicsItem.ItemIgnoresTransformations, True)
+        grp.setZValue(24)
+        self.scene().addItem(grp)
+        return grp
 
     def _marker(self, x, y, col):
         e = QtWidgets.QGraphicsEllipseItem(-5, -5, 10, 10)
@@ -2141,10 +2169,10 @@ class MapView(QtWidgets.QGraphicsView):
                     self._pending_world = w
                     src = apply_G(self.owner.G, w[None, :])[0]
                     self._pending_item = self._marker(src[0], src[1], "#22d3ee")
+                    self._tie_press = ev.pos()
+                    self._tie_hover(sp)
                 else:
-                    w = self._pending_world
-                    self.cancel_pending()
-                    self.tiePicked.emit(w, p)
+                    self._place_pending(p)
                 return
         super().mousePressEvent(ev)
 
@@ -2179,7 +2207,21 @@ class MapView(QtWidgets.QGraphicsView):
             self._tie_hover(self.mapToScene(ev.pos()))
         super().mouseMoveEvent(ev)
 
+    def _place_pending(self, p):
+        w = self._pending_world
+        self.cancel_pending()
+        self.tiePicked.emit(w, p)
+
     def mouseReleaseEvent(self, ev):
+        if self._tie_press is not None and ev.button() == QtCore.Qt.LeftButton:
+            # press on the line, drag, release on the PDF also places the pair
+            d = ev.pos() - self._tie_press
+            self._tie_press = None
+            if self._pending_world is not None and abs(d.x()) + abs(d.y()) > 10:
+                sp = self.mapToScene(ev.pos())
+                self._place_pending(np.array([sp.x(), sp.y()]))
+            ev.accept()
+            return
         if self._pan_last is not None:
             self._pan_last = None
             self._set_tool_cursor()
@@ -2490,7 +2532,8 @@ class GeorefWindow(QtWidgets.QWidget):
                                         ("⤧ Adjust", "Drag to move overlay · Shift+drag up/down rotate · Ctrl+drag up/down scale "
                                                      "(around the press point) · Ctrl/Shift+wheel also work · "
                                                      "arrows nudge · Alt = fine"),
-                                        ("📍 Tie points", "Click the cyan boundary, then the matching spot on the PDF. "
+                                        ("📍 Tie points", "Click the cyan boundary (a marker drops there), then move the pink target on the cursor to the matching "
+                                                         "PDF spot and click (or drag from line to PDF). "
                                                          "2+ pairs (3+ for affine) solve the fit. Right-click cancels."))):
             bt = QtWidgets.QPushButton(txt)
             bt.setObjectName("tool")
@@ -3115,7 +3158,7 @@ class GeorefWindow(QtWidgets.QWidget):
         self.view.set_mode(i)
         self.lb_hint.setText(["Wheel = zoom · drag = pan · middle-drag pans in any tool",
                               "Drag = move · Shift+drag = rotate · Ctrl+drag = scale · Alt = fine · arrows = nudge · middle-drag = pan",
-                              "Click the cyan line (snaps where the marker shows) → click matching PDF spot · right-click = cancel",
+                              "Click the cyan line → pink target follows the cursor → click the matching PDF spot (or drag) · right-click = cancel",
                               "Drag a rectangle on the PDF to set the block fence · wheel = zoom"][i])
         self.view.setFocus()
 

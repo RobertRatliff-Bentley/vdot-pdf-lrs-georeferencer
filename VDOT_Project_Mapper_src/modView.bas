@@ -32,7 +32,7 @@ Private VW As Long, VH As Long, vz As Double, vox As Double, voy As Double, view
 Private baseBuf() As Byte, baseOK As Boolean, buf() As Byte, flip As Boolean
 Private pendOn As Boolean, pendX As Double, pendY As Double
 Private hovOn As Boolean, hovX As Double, hovY As Double, curOn As Boolean, curSX As Double, curSY As Double
-Private pivX As Double, pivY As Double, hovDirty As Boolean
+Private pivX As Double, pivY As Double, hovDirty As Boolean, pendPress As Boolean
 Private dragMode As Long, lastSX As Double, lastSY As Double, startSX As Double, startSY As Double
 Private startVox As Double, startVoy As Double, lastDraw As Long, panBtn As Integer
 Private fOn As Boolean, fX0 As Double, fY0 As Double, fX1 As Double, fY1 As Double
@@ -322,10 +322,11 @@ Private Sub DrawOverlay()
         If pendOn And gHasG Then
             NormToScreen pendX, pendY, sx, sy
             If curOn Then
+                ThickLine sx, sy, curSX, curSY, 3, &H11, &H18, &H27
                 ThickLine sx, sy, curSX, curSY, 1, &HF4, &H72, &HB6
-                Disc curSX, curSY, 3, &HF4, &H72, &HB6
             End If
             Marker sx, sy, &H22, &HD3, &HEE
+            If curOn Then TargetMark curSX, curSY
         ElseIf hovOn And gHasG And gTool = TOOL_TIE Then
             NormToScreen hovX, hovY, sx, sy
             Disc sx, sy, 8, &H11, &H18, &H27
@@ -448,6 +449,17 @@ Private Sub Marker(ByVal x As Double, ByVal y As Double, ByVal r As Long, ByVal 
     Disc x, y, 5, r, g, b
 End Sub
 
+'PDF-side tie target that rides on the cursor tip: crosshair with a gap and a centre dot
+Private Sub TargetMark(ByVal x As Double, ByVal y As Double)
+    Const G1 As Double = 6, G2 As Double = 22
+    ThickLine x - G2, y, x - G1, y, 5, &H11, &H18, &H27: ThickLine x + G1, y, x + G2, y, 5, &H11, &H18, &H27
+    ThickLine x, y - G2, x, y - G1, 5, &H11, &H18, &H27: ThickLine x, y + G1, x, y + G2, 5, &H11, &H18, &H27
+    ThickLine x - G2, y, x - G1, y, 3, &HF4, &H72, &HB6: ThickLine x + G1, y, x + G2, y, 3, &HF4, &H72, &HB6
+    ThickLine x, y - G2, x, y - G1, 3, &HF4, &H72, &HB6: ThickLine x, y + G1, x, y + G2, 3, &HF4, &H72, &HB6
+    Disc x, y, 3, &H11, &H18, &H27
+    Disc x, y, 3, &HF4, &H72, &HB6
+End Sub
+
 '3x5 digit font, drawn at 2x
 Private Sub DrawNumber(ByVal n As Long, ByVal x As Double, ByVal y As Double)
     Dim s As String, i As Long, d As Long, pat As Variant, row As Long, col As Long, bits As String
@@ -527,7 +539,14 @@ End Sub
 
 '---------------------------------------------------------------- tools
 Public Sub CancelPending()
-    pendOn = False: hovOn = False: curOn = False
+    pendOn = False: hovOn = False: curOn = False: pendPress = False
+    SetViewCursor
+End Sub
+
+'cross-hair system cursor while a tie target is being placed so its tip is the drop point
+Private Sub SetViewCursor()
+    On Error Resume Next
+    frmGeoref.Controls("imgView").MousePointer = IIf(pendOn, 2, 0)
 End Sub
 
 Public Sub FenceChanged()
@@ -606,8 +625,11 @@ Private Sub TieHover(ByVal X As Single, ByVal Y As Single)
     Dim sx As Double, sy As Double, nx As Double, ny As Double, h As Boolean, chg As Boolean
     ToPx X, Y, sx, sy
     If pendOn Then
-        chg = Not curOn Or Abs(sx - curSX) + Abs(sy - curSY) > 2
+        'redraw on every move (Windows coalesces WM_MOUSEMOVE) so the target stays on the cursor tip
+        chg = Not curOn Or Abs(sx - curSX) + Abs(sy - curSY) >= 1
         curOn = True: curSX = sx: curSY = sy
+        If chg Then hovDirty = False: ViewRedraw False
+        Exit Sub
     Else
         h = NearestOnOverlay(sx, sy, TIE_TOL, nx, ny)
         chg = (h <> hovOn)
@@ -615,7 +637,7 @@ Private Sub TieHover(ByVal X As Single, ByVal Y As Single)
         hovOn = h: hovX = nx: hovY = ny
     End If
     If chg Then hovDirty = True
-    If hovDirty And GetTickCount - lastDraw > 60 Then hovDirty = False: ViewRedraw False
+    If hovDirty And (GetTickCount - lastDraw > 40 Or Not hovOn) Then hovDirty = False: ViewRedraw False
 End Sub
 
 Public Sub ViewMouseDown(ByVal Button As Integer, ByVal Shift As Integer, ByVal X As Single, ByVal Y As Single)
@@ -662,14 +684,12 @@ Public Sub ViewMouseDown(ByVal Button As Integer, ByVal Shift As Integer, ByVal 
                 Toast "Click on (or near) the cyan boundary line to pick a source point."
                 Exit Sub
             End If
-            pendOn = True: pendX = nx: pendY = ny
+            pendOn = True: pendX = nx: pendY = ny: pendPress = True
             hovOn = False: curOn = True: curSX = sx: curSY = sy
+            SetViewCursor
             ViewRedraw False
         Else
-            ScreenToPreview sx, sy, px, py
-            pendOn = False: curOn = False
-            AddPair pendX, pendY, px, py
-            ViewRedraw False
+            PlacePending sx, sy
         End If
     End Select
 End Sub
@@ -712,8 +732,25 @@ Public Sub ViewMouseMove(ByVal Button As Integer, ByVal Shift As Integer, ByVal 
     End If
 End Sub
 
+'drop the PDF-side end of the pending tie at screen px (sx, sy)
+Private Sub PlacePending(ByVal sx As Double, ByVal sy As Double)
+    Dim px As Double, py As Double, wx As Double, wy As Double
+    ScreenToPreview sx, sy, px, py
+    wx = pendX: wy = pendY
+    pendOn = False: curOn = False: pendPress = False
+    SetViewCursor
+    AddPair wx, wy, px, py
+    ViewRedraw False
+End Sub
+
 Public Sub ViewMouseUp(ByVal Button As Integer, ByVal Shift As Integer, ByVal X As Single, ByVal Y As Single)
-    Dim m As Long, x0 As Double, y0 As Double, x1 As Double, y1 As Double
+    Dim m As Long, x0 As Double, y0 As Double, x1 As Double, y1 As Double, sx As Double, sy As Double
+    'tie: press on the line, drag, release on the PDF also places the pair
+    If gTool = TOOL_TIE And pendOn And pendPress And Button = 1 Then
+        pendPress = False
+        ToPx X, Y, sx, sy
+        If Abs(sx - startSX) + Abs(sy - startSY) > 10 Then PlacePending sx, sy
+    End If
     m = dragMode
     dragMode = 0
     Select Case m
@@ -738,3 +775,5 @@ End Sub
 Public Sub ViewInvalidate()
     baseOK = False
 End Sub
+
+

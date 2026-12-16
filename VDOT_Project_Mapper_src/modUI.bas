@@ -399,7 +399,7 @@ Public Sub BuildUI(ByVal frm As Object)
     AddBtn f, "btnAdjust", ChrW(&H2927) & " Adjust", "tool", PAD + 95, 88, 90, 22, _
         "Drag to move the overlay " & UDot() & " Shift+drag up/down rotates, Ctrl+drag up/down scales (around the press point) " & UDot() & " hold Alt for fine"
     AddBtn f, "btnTie", ChrW(&H2316) & " Tie points", "tool", PAD + 191, 88, 89, 22, _
-        "Click the cyan boundary, then the matching spot on the PDF. 2+ pairs (3+ for affine) solve the fit. Right-click cancels."
+        "Click the cyan boundary (a marker drops there), then move the pink target on the cursor to the matching PDF spot and click (or drag from line to PDF). 2+ pairs (3+ for affine) solve the fit. Right-click cancels."
     Set o = Add(f, "Forms.Label.1", "lblFit", "metric", PAD, 118, IW - 90, 28, "No alignment yet")
     o.WordWrap = True: o.Font.bold = True
     AddBtn f, "btnClearPins", "Clear pins", "btn", PAD + IW - 82, 118, 82, 22
@@ -837,7 +837,7 @@ Private Sub SetToolButtons()
     Dim h As Variant
     h = Array("Drag = pan " & UDot() & " + / " & ChrW(8722) & " = zoom " & UDot() & " middle-drag pans in any tool", _
               "Drag = move " & UDot() & " Shift+drag = rotate " & UDot() & " Ctrl+drag = scale " & UDot() & " Alt = fine " & UDot() & " middle-drag = pan", _
-              "Click the cyan line (snaps where the marker shows) " & UArrow() & " click matching PDF spot " & UDot() & " right-click = cancel", _
+              "Click the cyan line " & UArrow() & " pink target follows the cursor " & UArrow() & " click the matching PDF spot (or drag) " & UDot() & " right-click = cancel", _
               "Drag a rectangle on the PDF to set the block fence")
     SetCap "lblHint", CStr(h(gTool))
     mBtnChk("btnPan") = (gTool = TOOL_PAN): StyleBtn "btnPan"

@@ -14,7 +14,7 @@ Public Declare Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (Destination 
 #End If
 
 Public Const APP_TITLE As String = "VDOT Project Mapper"
-Public Const APP_VERSION As String = "1.0"
+Public Const APP_VERSION As String = "1.1"
 Public Const REG_APP As String = "VDOT_Georef_Native"
 Public Const PREVIEW_DPI As Long = 48
 Public Const MASK_IMAGE_DPI As Double = 200        ' default map image resolution
@@ -62,7 +62,7 @@ Public Function UArrow() As String: UArrow = ChrW(8594): End Function
 Public Function UDash() As String: UDash = ChrW(8211): End Function
 Public Function UApprox() As String: UApprox = ChrW(8776): End Function
 Public Function AppCredit() As String
-    AppCredit = "Created by Robert Ratliff " & UDot() & " Build 2026-11-19"
+    AppCredit = "Created by Robert Ratliff " & UDot() & " Build 2026-12-16"
 End Function
 
 Public Sub InitGroups()

@@ -314,7 +314,7 @@ Public Sub BuildUI(ByVal frm As Object)
     On Error Resume Next
     o.Picture = LoadPicture(LogoFile(gTmpDir))
     On Error GoTo 0
-    Set o = Add(f, "Forms.Label.1", "lblAppTitle", "title", 162, 6, 500, 22, APP_TITLE)
+    Set o = Add(f, "Forms.Label.1", "lblAppTitle", "title", 162, 6, 500, 22, APP_TITLE & "  v" & APP_VERSION)
     SetFont o, 14, True
     Add f, "Forms.Label.1", "lblSubtitle", "subtitle", 162, 29, 560, 14, _
         "PDF road map  " & UArrow() & "  VDOT LRS boundary  " & UArrow() & "  georeferenced, clipped raster in MicroStation"
@@ -514,8 +514,8 @@ Private Sub SetupWindow()
     mF.Caption = tmp
     mHwnd = FindWindowW(StrPtr("ThunderDFrame"), StrPtr(tmp))
     If mHwnd = 0 Then mHwnd = FindWindowW(0, StrPtr(tmp))
-    ttl = APP_TITLE & " " & APP_VERSION & " " & ChrW(8212) & " " & AppCredit()
-    mF.Caption = APP_TITLE & " " & APP_VERSION
+    ttl = APP_TITLE & " v" & APP_VERSION & " " & ChrW(8212) & " " & AppCredit()
+    mF.Caption = APP_TITLE & " v" & APP_VERSION
     If mHwnd <> 0 Then
         st = GetWindowLongPtrW(mHwnd, -16)
         st = st Or &H40000 Or &H10000 Or &H20000     ' WS_THICKFRAME | WS_MAXIMIZEBOX | WS_MINIMIZEBOX

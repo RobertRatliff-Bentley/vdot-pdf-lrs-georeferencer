@@ -93,9 +93,9 @@ except Exception:
 
 
 APP_TITLE = "VDOT Project Mapper"
-APP_VERSION = "1.0"
+APP_VERSION = "1.1"
 APP_AUTHOR = "Robert Ratliff"
-BUILD_DATE = "2026-11-19"
+BUILD_DATE = "2026-12-16"
 APP_CREDIT = "Created by %s  ·  Build %s" % (APP_AUTHOR, BUILD_DATE)
 # VDOT logo (vdot.virginia.gov), embedded as PNG so the macro stays a single file.
 VDOT_LOGO_PNG_B64 = (
@@ -2251,7 +2251,7 @@ class GeorefWindow(QtWidgets.QWidget):
     def __init__(self):
         super().__init__(None, QtCore.Qt.Window)
         self.setObjectName("root")
-        self.setWindowTitle("%s %s  —  %s" % (APP_TITLE, APP_VERSION, APP_CREDIT))
+        self.setWindowTitle("%s v%s  —  %s" % (APP_TITLE, APP_VERSION, APP_CREDIT))
         icon_pm = vdot_logo_pixmap()
         if not icon_pm.isNull():
             side = max(icon_pm.width(), icon_pm.height())
@@ -2310,7 +2310,7 @@ class GeorefWindow(QtWidgets.QWidget):
         hl.addWidget(logo, 0, QtCore.Qt.AlignVCenter)
         hl.addSpacing(14)
         tcol = QtWidgets.QVBoxLayout()
-        t = QtWidgets.QLabel(APP_TITLE)
+        t = QtWidgets.QLabel("%s  v%s" % (APP_TITLE, APP_VERSION))
         t.setObjectName("title")
         st = QtWidgets.QLabel("PDF road map  →  VDOT LRS boundary  →  georeferenced, clipped raster in MicroStation")
         st.setObjectName("subtitle")

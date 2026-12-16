@@ -39,6 +39,15 @@ Private Declare PtrSafe Function GetDC Lib "user32" (ByVal hwnd As LongPtr) As L
 Private Declare PtrSafe Function ReleaseDC Lib "user32" (ByVal hwnd As LongPtr, ByVal hdc As LongPtr) As Long
 Private Declare PtrSafe Function GetDeviceCaps Lib "gdi32" (ByVal hdc As LongPtr, ByVal nIndex As Long) As Long
 Private Declare PtrSafe Function GetOpenFileNameW Lib "comdlg32" (ofn As OFNW) As Long
+Private Declare PtrSafe Function GetWindow Lib "user32" (ByVal hwnd As LongPtr, ByVal cmd As Long) As LongPtr
+Private Declare PtrSafe Function RedrawWindow Lib "user32" (ByVal hwnd As LongPtr, lprc As Any, ByVal hrgn As LongPtr, ByVal flags As Long) As Long
+
+Private Type RECTL
+    Left As Long
+    Top As Long
+    Right As Long
+    Bottom As Long
+End Type
 
 'layout (points)
 Private Const HDR_H As Single = 62
@@ -872,6 +881,22 @@ Public Function ViewCtl() As Object
     If Not FormIsOpen() Then Exit Function
     Set ViewCtl = C("imgView")
 End Function
+
+'MSForms defers repainting a new Image.Picture while mouse input keeps arriving, so the
+'on-screen preview froze during tie/hover feedback; paint the image area synchronously.
+Public Sub PaintViewNow()
+    Dim c As Object, hw As LongPtr, r As RECTL, k As Double, hdc As LongPtr
+    On Error Resume Next
+    Set c = ViewCtl()
+    If c Is Nothing Or mHwnd = 0 Then Exit Sub
+    hw = GetWindow(mHwnd, 5)
+    If hw = 0 Then hw = mHwnd
+    hdc = GetDC(0): k = GetDeviceCaps(hdc, 88) / 72#: ReleaseDC 0, hdc
+    If k <= 0 Then k = 96# / 72#
+    r.Left = Int(c.Left * k) - 1: r.Top = Int(c.Top * k) - 1
+    r.Right = Int((c.Left + c.Width) * k) + 2: r.Bottom = Int((c.Top + c.Height) * k) + 2
+    RedrawWindow hw, r, 0, &H1 Or &H100
+End Sub
 
 Public Sub ShowDropHint(ByVal show As Boolean)
     If Has("lblDrop") Then C("lblDrop").Visible = show

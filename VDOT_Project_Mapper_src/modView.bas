@@ -579,6 +579,7 @@ Private Sub Present()
     On Error Resume Next
     WriteBmp p, buf, VW, 0, 0, VW, VH
     Set c.Picture = LoadPicture(p)
+    PaintViewNow
     On Error GoTo 0
     ShowDropHint Not gHasPdf
 End Sub

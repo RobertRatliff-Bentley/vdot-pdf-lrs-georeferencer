@@ -9,17 +9,18 @@ Public Region() As Byte
 Public HasRegion As Boolean
 Private EdgeD() As Single, HasEdge As Boolean
 Private InkD() As Single, HasInk As Boolean
+Private InkW() As Single, HasInkW As Boolean
 
 'objective state
 Private oX() As Double, oY() As Double, oW() As Double, oCnt As Long, oWSum As Double
-Private oMap As Long          ' 1 = edge map, 2 = ink map
+Private oMap As Long          ' 1 = edge map, 2 = ink map, 3 = wide ink map
 Private oCap As Single
 Private oMode As Long         ' 1 = similarity params, 2 = affine params
 Private nmTick As Long
 
 Public Sub ResetAnalysis()
-    HasRegion = False: HasEdge = False: HasInk = False
-    Erase Region: Erase EdgeD: Erase InkD
+    HasRegion = False: HasEdge = False: HasInk = False: HasInkW = False
+    Erase Region: Erase EdgeD: Erase InkD: Erase InkW
 End Sub
 
 '---------------------------------------------------------------- morphology helpers
@@ -296,7 +297,22 @@ End Sub
 
 Private Sub EnsureInk()
     If HasInk Then Exit Sub
-    Dim dark() As Byte, lines() As Byte, i As Long, L As Long
+    Dim dark() As Byte
+    DarkMask dark
+    DistanceMap dark, PW, PH, 10, InkD
+    HasInk = True
+End Sub
+
+Private Sub EnsureInkWide()
+    If HasInkW Then Exit Sub
+    Dim dark() As Byte
+    DarkMask dark
+    DistanceMap dark, PW, PH, 25, InkW
+    HasInkW = True
+End Sub
+
+Private Sub DarkMask(dark() As Byte)
+    Dim lines() As Byte, i As Long, L As Long
     ReDim dark(0 To PW * PH - 1)
     For i = 0 To PW * PH - 1
         If Gray(i) < 120 Then dark(i) = 1
@@ -306,8 +322,6 @@ Private Sub EnsureInk()
     For i = 0 To PW * PH - 1
         If lines(i) Then dark(i) = 0
     Next
-    DistanceMap dark, PW, PH, 10, InkD
-    HasInk = True
 End Sub
 
 '---------------------------------------------------------------- fitting
@@ -378,6 +392,9 @@ Private Function EvalG(G() As Double) As Double
             If oMap = 1 Then
                 v = EdgeD(k) * (1 - fx) * (1 - fy) + EdgeD(k + 1) * fx * (1 - fy) + _
                     EdgeD(k + PW) * (1 - fx) * fy + EdgeD(k + PW + 1) * fx * fy
+            ElseIf oMap = 3 Then
+                v = InkW(k) * (1 - fx) * (1 - fy) + InkW(k + 1) * fx * (1 - fy) + _
+                    InkW(k + PW) * (1 - fx) * fy + InkW(k + PW + 1) * fx * fy
             Else
                 v = InkD(k) * (1 - fx) * (1 - fy) + InkD(k + 1) * fx * (1 - fy) + _
                     InkD(k + PW) * (1 - fx) * fy + InkD(k + PW + 1) * fx * fy
@@ -491,23 +508,58 @@ Private Sub SetPoints(rings() As TPoly, ByVal nRings As Long, ByVal spacing As D
     Erase oW
 End Sub
 
-'Refine G against the map: stage 1 boundary vs. detected region edge, stage 2 boundary (+routes) vs. ink.
+'Refine G against the map. Full runs try several coarse paths (region edge, wide linework match)
+'because the detected map area can include insets or mileage tables, then keep the best fine fit.
 Public Sub Refine(G() As Double, rings() As TPoly, ByVal nRings As Long, routesN() As TPoly, ByVal nRoutes As Long, _
                   ByVal affine As Boolean, ByVal stage1 As Boolean)
+    If Not stage1 Then
+        FineFit G, rings, nRings, routesN, nRoutes, affine
+        Exit Sub
+    End If
+    Dim s As Double, p() As Double, x() As Double, c As Long, md As Double, fr As Double, bestD As Double
+    Dim Ge() As Double, Gc() As Double, Gb() As Double
+    s = Sqr(G(0) * G(0) + G(1) * G(1))
+    oMode = 1
+    SetStatus "Auto-align: matching the county outline..."
+    EnsureEdge
+    SetPoints rings, nRings, 2# / s, 2500
+    oMap = 1: oCap = 40
+    GToSim G, p
+    NelderMead p, Array(12#, 12#, 0.03, 0.02), 400, x
+    NelderMead x, Array(4#, 4#, 0.01, 0.006), 300, p
+    SimToG p, Ge
+    bestD = 1E+30
+    For c = 0 To 2
+        If c = 1 Then Gc = G Else Gc = Ge
+        If c > 0 Then
+            SetStatus "Auto-align: wide linework match " & c & "/2..."
+            WideFit Gc, rings, nRings
+        End If
+        FineFit Gc, rings, nRings, routesN, nRoutes, affine
+        ScoreFit Gc, rings, nRings, md, fr
+        If md < bestD Then bestD = md: Gb = Gc
+    Next
+    G = Gb
+End Sub
+
+Private Sub WideFit(G() As Double, rings() As TPoly, ByVal nRings As Long)
     Dim s As Double, p() As Double, x() As Double
     s = Sqr(G(0) * G(0) + G(1) * G(1))
     oMode = 1
-    If stage1 Then
-        SetStatus "Auto-align: matching the county outline..."
-        EnsureEdge
-        SetPoints rings, nRings, 2# / s, 2500
-        oMap = 1: oCap = 40
-        GToSim G, p
-        NelderMead p, Array(12#, 12#, 0.03, 0.02), 400, x
-        NelderMead x, Array(4#, 4#, 0.01, 0.006), 300, p
-        SimToG p, G
-        s = Sqr(G(0) * G(0) + G(1) * G(1))
-    End If
+    EnsureInkWide
+    SetPoints rings, nRings, 1# / s, 4000
+    oMap = 3: oCap = 25
+    GToSim G, p
+    NelderMead p, Array(6#, 6#, 0.02, 0.01), 400, x
+    NelderMead x, Array(2#, 2#, 0.005, 0.003), 300, p
+    SimToG p, G
+End Sub
+
+Private Sub FineFit(G() As Double, rings() As TPoly, ByVal nRings As Long, routesN() As TPoly, ByVal nRoutes As Long, _
+                    ByVal affine As Boolean)
+    Dim s As Double, p() As Double, x() As Double
+    s = Sqr(G(0) * G(0) + G(1) * G(1))
+    oMode = 1
     SetStatus "Auto-align: matching the map linework..."
     EnsureInk
     SetPoints rings, nRings, 1# / s, 4000

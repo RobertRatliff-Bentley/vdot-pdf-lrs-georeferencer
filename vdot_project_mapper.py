@@ -1157,6 +1157,7 @@ class Aligner:
         self._region = None
         self._edge_dist = None
         self._ink_dist = None
+        self._ink_dist_wide = None
 
     def region(self):
         if self._region is None:
@@ -1200,15 +1201,39 @@ class Aligner:
             return float(np.average(d, weights=weights))
         return f
 
-    def refine(self, G, world_rings, route_lines=None, affine=False, stage1=True, tick=None):
+    def ink_dist_wide(self):
+        if self._ink_dist_wide is None:
+            dark = self.gray < 120
+            dark &= ~long_line_mask(dark, max(20, int(self.dpi * 1.1)))
+            self._ink_dist_wide = distance_map(dark, 25)
+        return self._ink_dist_wide
+
+    def _wide_fit(self, G, world_rings, tick=None):
+        """Coarse match to linework with a wide capture radius (pulls in fits that are a few % off)."""
         s = math.hypot(G[0, 0], G[0, 1])
+        pts = densify(world_rings, 1.0 / s, 8000)
+        f = self._objective(self.ink_dist_wide(), pts, 25.0)
+        x, _ = nelder_mead(lambda p: f(sim_to_G(p)), G_to_sim(G), [6, 6, 0.02, 0.01], 400, tick=tick)
+        x, _ = nelder_mead(lambda p: f(sim_to_G(p)), x, [2, 2, 0.005, 0.003], 300, tick=tick)
+        return sim_to_G(x)
+
+    def refine(self, G, world_rings, route_lines=None, affine=False, stage1=True, tick=None):
         if stage1:
+            # The detected map area can include insets / mileage tables, so try several coarse
+            # paths and keep whichever lands best on the PDF linework.
+            s = math.hypot(G[0, 0], G[0, 1])
             pts = densify(world_rings, 2.0 / s, 5000)
             f = self._objective(self.edge_dist(), pts, 40.0)
             x, _ = nelder_mead(lambda p: f(sim_to_G(p)), G_to_sim(G), [12, 12, 0.03, 0.02], 400, tick=tick)
             x, _ = nelder_mead(lambda p: f(sim_to_G(p)), x, [4, 4, 0.01, 0.006], 300, tick=tick)
-            G = sim_to_G(x)
-            s = math.hypot(G[0, 0], G[0, 1])
+            Ge = sim_to_G(x)
+            cands = [Ge, self._wide_fit(G, world_rings, tick), self._wide_fit(Ge, world_rings, tick)]
+            outs = [self._fine_fit(c, world_rings, route_lines, affine, tick) for c in cands]
+            return min(outs, key=lambda q: self.score(q, world_rings)[0])
+        return self._fine_fit(G, world_rings, route_lines, affine, tick)
+
+    def _fine_fit(self, G, world_rings, route_lines=None, affine=False, tick=None):
+        s = math.hypot(G[0, 0], G[0, 1])
         pts = densify(world_rings, 1.0 / s, 8000)
         w = np.ones(len(pts))
         if route_lines:

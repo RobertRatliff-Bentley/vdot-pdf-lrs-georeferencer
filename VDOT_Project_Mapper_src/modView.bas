@@ -29,7 +29,7 @@ End Type
 Private mips(1 To 6) As TMip, nMip As Long
 
 Private VW As Long, VH As Long, vz As Double, vox As Double, voy As Double, viewInit As Boolean
-Private baseBuf() As Byte, baseOK As Boolean, buf() As Byte, flip As Boolean
+Private baseBuf() As Byte, baseOK As Boolean, buf() As Byte, flip As Boolean, statBuf() As Byte, statOK As Boolean
 Private pendOn As Boolean, pendX As Double, pendY As Double
 Private hovOn As Boolean, hovX As Double, hovY As Double, curOn As Boolean, curSX As Double, curSY As Double
 Private pivX As Double, pivY As Double, hovDirty As Boolean, pendPress As Boolean
@@ -194,6 +194,19 @@ Public Sub ViewRedraw(ByVal full As Boolean)
     If full Or Not baseOK Then BuildBase
     buf = baseBuf
     DrawOverlay
+    statBuf = buf: statOK = True
+    DrawDynamic
+    Present
+    lastDraw = GetTickCount
+End Sub
+
+'tie-tool cursor feedback: reuse the cached PDF + boundary + routes layer and redraw only the band
+Private Sub ViewRedrawDynamic()
+    If Not FormIsOpen() Then Exit Sub
+    If Not SyncSize() Then Exit Sub
+    If Not baseOK Or Not statOK Then ViewRedraw False: Exit Sub
+    buf = statBuf
+    DrawDynamic
     Present
     lastDraw = GetTickCount
 End Sub
@@ -319,6 +332,12 @@ Private Sub DrawOverlay()
             Marker qx, qy, &HF4, &H72, &HB6
             DrawNumber i + 1, qx + 5, qy + 4
         Next
+    End If
+End Sub
+
+Private Sub DrawDynamic()
+    Dim sx As Double, sy As Double
+    If gHasPdf Then
         If pendOn And gHasG Then
             NormToScreen pendX, pendY, sx, sy
             If curOn Then
@@ -655,7 +674,7 @@ Private Sub TieHover(ByVal X As Single, ByVal Y As Single)
         'redraw on every move (Windows coalesces WM_MOUSEMOVE) so the target stays on the cursor tip
         chg = Not curOn Or Abs(sx - curSX) + Abs(sy - curSY) >= 1
         curOn = True: curSX = sx: curSY = sy
-        If chg Then hovDirty = False: ViewRedraw False
+        If chg Then hovDirty = False: ViewRedrawDynamic
         Exit Sub
     Else
         h = NearestOnOverlay(sx, sy, TIE_TOL, nx, ny)
@@ -664,7 +683,7 @@ Private Sub TieHover(ByVal X As Single, ByVal Y As Single)
         hovOn = h: hovX = nx: hovY = ny
     End If
     If chg Then hovDirty = True
-    If hovDirty And (GetTickCount - lastDraw > 40 Or Not hovOn) Then hovDirty = False: ViewRedraw False
+    If hovDirty And (GetTickCount - lastDraw > 40 Or Not hovOn) Then hovDirty = False: ViewRedrawDynamic
 End Sub
 
 Public Sub ViewMouseDown(ByVal Button As Integer, ByVal Shift As Integer, ByVal X As Single, ByVal Y As Single)
@@ -800,7 +819,7 @@ Public Sub ViewMouseUp(ByVal Button As Integer, ByVal Shift As Integer, ByVal X 
 End Sub
 
 Public Sub ViewInvalidate()
-    baseOK = False
+    baseOK = False: statOK = False
 End Sub
 
 

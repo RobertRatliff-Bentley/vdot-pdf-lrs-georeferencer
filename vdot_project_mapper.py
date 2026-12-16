@@ -3089,16 +3089,25 @@ class GeorefWindow(QtWidgets.QWidget):
                 G = self.run_bg(self.aligner.refine, G0, self.rings_n, route_lines, affine, True)
             else:
                 G = self.run_bg(self.aligner.refine, self.G, self.rings_n, route_lines, affine, False)
-            self.G_auto = G.copy()
+            if full:
+                self.G_auto = G.copy()
             self.set_G(G, "Auto" if full else "Refined")
             self.log("Alignment complete. %s" % self.lb_fit.text(), "ok")
             self.view.fit()
 
     @ui_action
     def reset_alignment(self):
-        if self.G_auto is not None:
-            self.set_G(self.G_auto.copy(), "Auto")
+        """Drop tie pins and return to the last Auto-align / restored fit; if already there, re-run Auto-align."""
+        self.pairs = []
+        self.view.cancel_pending()
+        at_base = (self.G_auto is not None and self.G is not None
+                   and np.allclose(self.G, self.G_auto, rtol=1e-6, atol=1e-9))
+        if self.G_auto is not None and not at_base:
+            self.set_G(self.G_auto.copy(), "Reset")
+            self.view.fit()
+            self.log("Alignment reset (tie pins cleared). Click Reset again to re-run Auto-align from scratch.", "ok")
         else:
+            self.log("Re-running Auto-align from scratch…", "info")
             self.auto_align(full=True)
 
     @ui_action

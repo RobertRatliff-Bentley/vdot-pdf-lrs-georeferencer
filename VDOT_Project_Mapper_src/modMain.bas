@@ -506,7 +506,7 @@ Public Sub DoAutoAlign(ByVal full As Boolean)
         G = gG
         If useR Then Refine G, gRingsN, gNR, gRoutesN, gNRt, affine, False Else Refine G, gRingsN, gNR, dummy, 0, affine, False
     End If
-    gGAuto = G: gHasGAuto = True
+    If full Then gGAuto = G: gHasGAuto = True
     SetG G, IIf(full, "Auto", "Refined")
     LogMsg "Alignment complete. " & GetCap("lblFit"), "ok"
     Debug.Print "align ms " & (GetTickCount - t0)
@@ -518,10 +518,23 @@ EH:
     LogMsg Err.Description, "err"
 End Sub
 
+'Reset: drop tie pins and return to the last Auto-align / restored fit; if already there, run a fresh Auto-align
 Public Sub DoResetAlignment()
-    If gHasGAuto Then
-        SetG gGAuto, "Auto"
+    Dim i As Long, atBase As Boolean
+    gNPairs = 0
+    CancelPending
+    If gHasGAuto And gHasG Then
+        atBase = True
+        For i = 0 To 5
+            If Abs(gG(i) - gGAuto(i)) > 0.000001 * (1 + Abs(gGAuto(i))) Then atBase = False
+        Next
+    End If
+    If gHasGAuto And Not atBase Then
+        SetG gGAuto, "Reset"
+        ViewFit
+        LogMsg "Alignment reset (tie pins cleared). Click Reset again to re-run Auto-align from scratch.", "ok"
     Else
+        LogMsg "Re-running Auto-align from scratch" & UEll(), "info"
         DoAutoAlign True
     End If
 End Sub

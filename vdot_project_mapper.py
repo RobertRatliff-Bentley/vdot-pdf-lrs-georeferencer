@@ -2022,6 +2022,8 @@ class MapView(QtWidgets.QGraphicsView):
     def cancel_pending(self):
         self._pending_world = None
         self._tie_press = None
+        if self._band_item is not None and getattr(self._band_item, "_arrow", None) is not None:
+            self.scene().removeItem(self._band_item._arrow)
         for name in ("_pending_item", "_hover_item", "_band_item", "_target_item"):
             self._clear_item(name)
 
@@ -2037,11 +2039,8 @@ class MapView(QtWidgets.QGraphicsView):
         if self._pending_world is not None:
             src = apply_G(self.owner.G, self._pending_world[None, :])[0]
             if self._band_item is None:
-                pen = QtGui.QPen(QtGui.QColor("#f472b6"), 2.0, QtCore.Qt.DashLine)
-                pen.setCosmetic(True)
-                self._band_item = self.scene().addLine(0, 0, 0, 0, pen)
-                self._band_item.setZValue(20)
-            self._band_item.setLine(src[0], src[1], p[0], p[1])
+                self._band_item = self._rubber_band()
+            self._set_band(src, p)
             if self._target_item is None:
                 self._target_item = self._target_marker()
             self._target_item.setPos(p[0], p[1])
@@ -2078,6 +2077,52 @@ class MapView(QtWidgets.QGraphicsView):
             t.setZValue(22)
             self.pin_items.append(t)
 
+    def _rubber_band(self):
+        """Bold yellow/black dashed rubber band (dark outline) with an arrowhead at the cursor end."""
+        grp = QtWidgets.QGraphicsItemGroup()
+        for col, w, dash in (("#111827", 7.0, None), ("#ffd600", 4.0, None), ("#111827", 4.0, [2.5, 2.5])):
+            pen = QtGui.QPen(QtGui.QColor(col), w)
+            pen.setCosmetic(True)
+            pen.setCapStyle(QtCore.Qt.FlatCap)
+            if dash:
+                pen.setDashPattern(dash)
+            ln = QtWidgets.QGraphicsLineItem()
+            ln.setPen(pen)
+            grp.addToGroup(ln)
+        head = QtGui.QPainterPath()
+        head.moveTo(-14, -8)
+        head.lineTo(0, 0)
+        head.lineTo(-14, 8)
+        arrow = QtWidgets.QGraphicsItemGroup()
+        for col, w in (("#111827", 6.0), ("#ffd600", 3.0)):
+            it = QtWidgets.QGraphicsPathItem(head)
+            pen = QtGui.QPen(QtGui.QColor(col), w)
+            pen.setCosmetic(True)
+            it.setPen(pen)
+            arrow.addToGroup(it)
+        arrow.setFlag(QtWidgets.QGraphicsItem.ItemIgnoresTransformations, True)
+        self.scene().addItem(grp)
+        self.scene().addItem(arrow)
+        arrow.setParentItem(None)
+        grp.setZValue(21)
+        arrow.setZValue(21)
+        grp._arrow = arrow
+        return grp
+
+    def _set_band(self, src, p):
+        """Run the band from the picked line point to just short of the cursor's crosshair gap."""
+        grp = self._band_item
+        scale = max(1e-9, self.transform().m11())
+        d = np.asarray(p, float) - np.asarray(src, float)
+        L = float(np.hypot(d[0], d[1]))
+        u = d / L if L > 1e-9 else np.array([1.0, 0.0])
+        e = np.asarray(p, float) - u * min(L, 7.0 / scale)
+        for ln in grp.childItems():
+            ln.setLine(src[0], src[1], e[0], e[1])
+        arrow = grp._arrow
+        arrow.setVisible(L * scale > 25)
+        arrow.setPos(e[0], e[1])
+        arrow.setRotation(float(np.degrees(np.arctan2(d[1], d[0]))))
     def _target_marker(self):
         """PDF-side tie target that rides on the cursor tip: gapped crosshair with a centre dot."""
         path = QtGui.QPainterPath()

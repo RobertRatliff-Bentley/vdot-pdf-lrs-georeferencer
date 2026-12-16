@@ -322,8 +322,7 @@ Private Sub DrawOverlay()
         If pendOn And gHasG Then
             NormToScreen pendX, pendY, sx, sy
             If curOn Then
-                ThickLine sx, sy, curSX, curSY, 3, &H11, &H18, &H27
-                ThickLine sx, sy, curSX, curSY, 1, &HF4, &H72, &HB6
+                RubberBand sx, sy, curSX, curSY
             End If
             Marker sx, sy, &H22, &HD3, &HEE
             If curOn Then TargetMark curSX, curSY
@@ -449,6 +448,34 @@ Private Sub Marker(ByVal x As Double, ByVal y As Double, ByVal r As Long, ByVal 
     Disc x, y, 5, r, g, b
 End Sub
 
+'rubber band from the picked line point to the cursor tip: dark-outlined yellow/black dashes
+'with an arrowhead that stops at the target's crosshair gap
+Private Sub RubberBand(ByVal x0 As Double, ByVal y0 As Double, ByVal x1 As Double, ByVal y1 As Double)
+    Const DASH As Double = 10, GAP As Double = 7
+    Dim dx As Double, dy As Double, L As Double, ux As Double, uy As Double, s As Double, e As Double
+    Dim ex As Double, ey As Double, ax As Double, ay As Double, k As Long
+    dx = x1 - x0: dy = y1 - y0: L = Sqr(dx * dx + dy * dy)
+    If L < 2 Then Exit Sub
+    ux = dx / L: uy = dy / L
+    e = L - GAP: If e < 0 Then e = 0
+    ex = x0 + ux * e: ey = y0 + uy * e
+    ThickLine x0, y0, ex, ey, 7, &H11, &H18, &H27
+    ThickLine x0, y0, ex, ey, 4, &HFF, &HD6, &H0
+    s = 0: k = 0
+    Do While s < e
+        If k Mod 2 = 1 Then
+            ThickLine x0 + ux * s, y0 + uy * s, x0 + ux * IIf(s + DASH > e, e, s + DASH), y0 + uy * IIf(s + DASH > e, e, s + DASH), 4, &H11, &H18, &H27
+        End If
+        s = s + DASH: k = k + 1
+    Loop
+    If e > 18 Then
+        ax = ex - ux * 14: ay = ey - uy * 14
+        ThickLine ex, ey, ax - uy * 8, ay + ux * 8, 6, &H11, &H18, &H27
+        ThickLine ex, ey, ax + uy * 8, ay - ux * 8, 6, &H11, &H18, &H27
+        ThickLine ex, ey, ax - uy * 8, ay + ux * 8, 3, &HFF, &HD6, &H0
+        ThickLine ex, ey, ax + uy * 8, ay - ux * 8, 3, &HFF, &HD6, &H0
+    End If
+End Sub
 'PDF-side tie target that rides on the cursor tip: crosshair with a gap and a centre dot
 Private Sub TargetMark(ByVal x As Double, ByVal y As Double)
     Const G1 As Double = 6, G2 As Double = 22

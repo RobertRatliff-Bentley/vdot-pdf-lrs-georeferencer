@@ -1896,6 +1896,9 @@ class MapView(QtWidgets.QGraphicsView):
         self.setRenderHints(QtGui.QPainter.Antialiasing | QtGui.QPainter.SmoothPixmapTransform)
         self.setTransformationAnchor(QtWidgets.QGraphicsView.AnchorUnderMouse)
         self.setViewportUpdateMode(QtWidgets.QGraphicsView.FullViewportUpdate)
+        self.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        self._pan_last = None
         self.setAcceptDrops(True)
         self.mode = self.MODE_PAN
         self.pixmap_item = None
@@ -1951,7 +1954,9 @@ class MapView(QtWidgets.QGraphicsView):
         self.pixmap_item.setTransformationMode(QtCore.Qt.SmoothTransformation)
         self.pixmap_item.setScale(scale)
         w, h = qimg.width() * scale, qimg.height() * scale
-        self.scene().setSceneRect(QtCore.QRectF(-200, -200, w + 400, h + 400))
+        # generous margin so panning always has room, even at Fit zoom
+        pad = 2.0 * max(w, h)
+        self.scene().setSceneRect(QtCore.QRectF(-pad, -pad, w + 2 * pad, h + 2 * pad))
         self.fit()
 
     def set_pdf_opacity(self, v):
@@ -1996,11 +2001,21 @@ class MapView(QtWidgets.QGraphicsView):
 
     def set_mode(self, mode):
         self.mode = mode
-        self.setDragMode(QtWidgets.QGraphicsView.ScrollHandDrag if mode == self.MODE_PAN
-                         else QtWidgets.QGraphicsView.NoDrag)
-        self.viewport().setCursor(QtCore.Qt.OpenHandCursor if mode == self.MODE_PAN else
-                                  QtCore.Qt.SizeAllCursor if mode == self.MODE_ADJUST else QtCore.Qt.CrossCursor)
+        self.setDragMode(QtWidgets.QGraphicsView.NoDrag)
+        self._pan_last = None
+        self._set_tool_cursor()
         self.cancel_pending()
+
+    def _set_tool_cursor(self):
+        self.viewport().setCursor(QtCore.Qt.OpenHandCursor if self.mode == self.MODE_PAN else
+                                  QtCore.Qt.SizeAllCursor if self.mode == self.MODE_ADJUST else QtCore.Qt.CrossCursor)
+
+    def _pan_by(self, pos):
+        d = pos - self._pan_last
+        self._pan_last = pos
+        h, v = self.horizontalScrollBar(), self.verticalScrollBar()
+        h.setValue(h.value() - d.x())
+        v.setValue(v.value() - d.y())
 
     def cancel_pending(self):
         self._pending_world = None
@@ -2091,6 +2106,12 @@ class MapView(QtWidgets.QGraphicsView):
         self.scale(f, f)
 
     def mousePressEvent(self, ev):
+        if ev.button() == QtCore.Qt.MiddleButton or (
+                ev.button() == QtCore.Qt.LeftButton and self.mode == self.MODE_PAN):
+            self._pan_last = ev.pos()
+            self.viewport().setCursor(QtCore.Qt.ClosedHandCursor)
+            ev.accept()
+            return
         if self.mode == self.MODE_FENCE and ev.button() == QtCore.Qt.LeftButton and self.pixmap_item is not None:
             self._fence_start = self._clamp_to_image(self.mapToScene(ev.pos()))
             self._fence_prev = self.fence_item.rect() if self.fence_item is not None else None
@@ -2128,6 +2149,10 @@ class MapView(QtWidgets.QGraphicsView):
         super().mousePressEvent(ev)
 
     def mouseMoveEvent(self, ev):
+        if self._pan_last is not None:
+            self._pan_by(ev.pos())
+            ev.accept()
+            return
         if self._fence_start is not None:
             self.set_fence_rect(self._fence_start + self._clamp_to_image(self.mapToScene(ev.pos())))
             return
@@ -2155,6 +2180,11 @@ class MapView(QtWidgets.QGraphicsView):
         super().mouseMoveEvent(ev)
 
     def mouseReleaseEvent(self, ev):
+        if self._pan_last is not None:
+            self._pan_last = None
+            self._set_tool_cursor()
+            ev.accept()
+            return
         if self._fence_start is not None:
             x0, y0 = self._fence_start
             x1, y1 = self._clamp_to_image(self.mapToScene(ev.pos()))
@@ -3074,8 +3104,8 @@ class GeorefWindow(QtWidgets.QWidget):
     @ui_action
     def set_tool(self, i):
         self.view.set_mode(i)
-        self.lb_hint.setText(["Wheel = zoom · drag = pan",
-                              "Drag = move · Shift+drag = rotate · Ctrl+drag = scale · Alt = fine · arrows = nudge",
+        self.lb_hint.setText(["Wheel = zoom · drag = pan · middle-drag pans in any tool",
+                              "Drag = move · Shift+drag = rotate · Ctrl+drag = scale · Alt = fine · arrows = nudge · middle-drag = pan",
                               "Click the cyan line (snaps where the marker shows) → click matching PDF spot · right-click = cancel",
                               "Drag a rectangle on the PDF to set the block fence · wheel = zoom"][i])
         self.view.setFocus()

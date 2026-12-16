@@ -34,7 +34,7 @@ Private pendOn As Boolean, pendX As Double, pendY As Double
 Private hovOn As Boolean, hovX As Double, hovY As Double, curOn As Boolean, curSX As Double, curSY As Double
 Private pivX As Double, pivY As Double, hovDirty As Boolean
 Private dragMode As Long, lastSX As Double, lastSY As Double, startSX As Double, startSY As Double
-Private startVox As Double, startVoy As Double, lastDraw As Long
+Private startVox As Double, startVoy As Double, lastDraw As Long, panBtn As Integer
 Private fOn As Boolean, fX0 As Double, fY0 As Double, fX1 As Double, fY1 As Double
 Private mPtPx As Double
 
@@ -623,6 +623,14 @@ Public Sub ViewMouseDown(ByVal Button As Integer, ByVal Shift As Integer, ByVal 
     If Not gHasPdf Then Exit Sub
     ToPx X, Y, sx, sy
     lastSX = sx: lastSY = sy: startSX = sx: startSY = sy
+    'middle-button drag pans in every tool
+    If Button = 4 Or (gTool <> TOOL_ADJUST And gTool <> TOOL_TIE And gTool <> TOOL_FENCE) Then
+        If Button = 1 Or Button = 4 Then
+            dragMode = 1: panBtn = Button
+            startVox = vox: startVoy = voy
+        End If
+        Exit Sub
+    End If
     Select Case gTool
     Case TOOL_FENCE
         If Button <> 1 Then Exit Sub
@@ -663,10 +671,6 @@ Public Sub ViewMouseDown(ByVal Button As Integer, ByVal Shift As Integer, ByVal 
             AddPair pendX, pendY, px, py
             ViewRedraw False
         End If
-    Case Else
-        If Button <> 1 Then Exit Sub
-        dragMode = 1
-        startVox = vox: startVoy = voy
     End Select
 End Sub
 
@@ -677,7 +681,7 @@ Public Sub ViewMouseMove(ByVal Button As Integer, ByVal Shift As Integer, ByVal 
         If gTool = TOOL_TIE And gHasG And gHasPdf Then TieHover X, Y
         Exit Sub
     End If
-    If (Button And 1) = 0 Then ViewMouseUp 1, Shift, X, Y: Exit Sub
+    If (Button And IIf(dragMode = 1, panBtn, 1)) = 0 Then ViewMouseUp 1, Shift, X, Y: Exit Sub
     ToPx X, Y, sx, sy
     fine = IIf((Shift And 4) <> 0, 0.25, 1#)
     Select Case dragMode

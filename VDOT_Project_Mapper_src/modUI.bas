@@ -835,8 +835,8 @@ End Sub
 
 Private Sub SetToolButtons()
     Dim h As Variant
-    h = Array("Drag = pan " & UDot() & " + / " & ChrW(8722) & " = zoom", _
-              "Drag = move " & UDot() & " Shift+drag = rotate " & UDot() & " Ctrl+drag = scale " & UDot() & " Alt = fine", _
+    h = Array("Drag = pan " & UDot() & " + / " & ChrW(8722) & " = zoom " & UDot() & " middle-drag pans in any tool", _
+              "Drag = move " & UDot() & " Shift+drag = rotate " & UDot() & " Ctrl+drag = scale " & UDot() & " Alt = fine " & UDot() & " middle-drag = pan", _
               "Click the cyan line (snaps where the marker shows) " & UArrow() & " click matching PDF spot " & UDot() & " right-click = cancel", _
               "Drag a rectangle on the PDF to set the block fence")
     SetCap "lblHint", CStr(h(gTool))

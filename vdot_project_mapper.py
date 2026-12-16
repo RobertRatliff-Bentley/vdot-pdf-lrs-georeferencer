@@ -193,10 +193,10 @@ ROUTE_GROUPS = [
     ("State Primary", ["State Highway Primary"], True, 4, 3, "#eab308"),
     ("Secondary", ["Secondary"], True, 2, 1, "#22c55e"),
     ("Ramps & Frontage", ["Interstate Ramp", "Interstate Frontage Road", "Non-Interstate Ramp",
-                          "Non-Interstate Frontage Road", "Street IS Ramp", "Street Non-IS Ramp"], False, 6, 1, "#f97316"),
-    ("Urban & Streets", ["Urban", "Urban Streets", "Streets", "County Roads"], False, 5, 1, "#a855f7"),
+                          "Non-Interstate Frontage Road", "Street IS Ramp", "Street Non-IS Ramp"], True, 6, 1, "#f97316"),
+    ("Urban & Streets", ["Urban", "Urban Streets", "Streets", "County Roads"], True, 5, 1, "#a855f7"),
     ("Other", ["Federal Lands Roads", "Institutional Property", "Private Property", "School Roads",
-               "Shared Use Path"], False, 8, 0, "#94a3b8"),
+               "Shared Use Path"], True, 8, 0, "#94a3b8"),
 ]
 
 

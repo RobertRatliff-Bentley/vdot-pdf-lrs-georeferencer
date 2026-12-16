@@ -78,12 +78,12 @@ Public Sub InitGroups()
     GrpName(4) = "Ramps & Frontage"
     GrpCats(4) = Array("Interstate Ramp", "Interstate Frontage Road", "Non-Interstate Ramp", _
                        "Non-Interstate Frontage Road", "Street IS Ramp", "Street Non-IS Ramp")
-    GrpOn(4) = False: GrpColor(4) = 6: GrpWeight(4) = 1: GrpPrev(4) = HexRGB("#f97316")
+    GrpOn(4) = True: GrpColor(4) = 6: GrpWeight(4) = 1: GrpPrev(4) = HexRGB("#f97316")
     GrpName(5) = "Urban & Streets": GrpCats(5) = Array("Urban", "Urban Streets", "Streets", "County Roads")
-    GrpOn(5) = False: GrpColor(5) = 5: GrpWeight(5) = 1: GrpPrev(5) = HexRGB("#a855f7")
+    GrpOn(5) = True: GrpColor(5) = 5: GrpWeight(5) = 1: GrpPrev(5) = HexRGB("#a855f7")
     GrpName(6) = "Other"
     GrpCats(6) = Array("Federal Lands Roads", "Institutional Property", "Private Property", "School Roads", "Shared Use Path")
-    GrpOn(6) = False: GrpColor(6) = 8: GrpWeight(6) = 0: GrpPrev(6) = HexRGB("#94a3b8")
+    GrpOn(6) = True: GrpColor(6) = 8: GrpWeight(6) = 0: GrpPrev(6) = HexRGB("#94a3b8")
     For i = 0 To 6
         If i <= 2 Then GrpPx(i) = 2# Else GrpPx(i) = 1.2
     Next

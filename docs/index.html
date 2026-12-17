@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VDOT Project Mapper v1.1 - MicroStation / OpenRoads</title>
+<meta name="description" content="Turn a VDOT county road map PDF into a georeferenced, clipped raster aligned to the VDOT LRS boundary in MicroStation 2026 and OpenRoads Designer.">
+<meta property="og:title" content="VDOT Project Mapper v1.1">
+<meta property="og:description" content="Georeference VDOT county PDF maps to the VDOT LRS in MicroStation / OpenRoads Designer.">
+<meta property="og:image" content="assets/app-aligned.jpg">
+<link rel="icon" href="assets/vdot-logo.png">
+<style>
+:root{
+  --navy:#0b2545;--navy2:#13315c;--orange:#e8772e;--orange2:#f39a4a;
+  --ink:#1b2533;--muted:#5b6777;--line:#e3e8ef;--bg:#f6f8fb;--card:#fff;
+  --radius:14px;--shadow:0 6px 24px rgba(11,37,69,.08);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6}
+a{color:var(--navy2)}
+img{max-width:100%;display:block}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+
+/* nav */
+header.nav{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header.nav .wrap{display:flex;align-items:center;gap:20px;height:64px}
+header.nav img{height:30px}
+header.nav .brand{font-weight:700;color:var(--navy);text-decoration:none;display:flex;align-items:center;gap:12px}
+header.nav nav{margin-left:auto;display:flex;gap:22px;flex-wrap:wrap}
+header.nav nav a{text-decoration:none;color:var(--muted);font-weight:500;font-size:.95rem}
+header.nav nav a:hover{color:var(--orange)}
+@media(max-width:820px){header.nav nav{display:none}}
+
+/* hero */
+.hero{background:radial-gradient(1200px 500px at 85% -10%,rgba(232,119,46,.35),transparent 60%),linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:72px 0 88px}
+.hero .wrap{display:grid;grid-template-columns:1.05fr 1fr;gap:48px;align-items:center}
+@media(max-width:920px){.hero .wrap{grid-template-columns:1fr}}
+.pill{display:inline-block;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);padding:4px 12px;border-radius:999px;font-size:.85rem;margin-bottom:18px}
+.hero h1{font-size:clamp(2.2rem,4.5vw,3.3rem);line-height:1.1;margin:0 0 16px}
+.hero h1 span{color:var(--orange2)}
+.hero p.lead{font-size:1.15rem;color:#d7e1ee;margin:0 0 28px;max-width:560px}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:10px;font-weight:600;text-decoration:none;transition:transform .12s,box-shadow .12s,background .12s}
+.btn:hover{transform:translateY(-1px)}
+.btn.primary{background:var(--orange);color:#fff;box-shadow:0 6px 18px rgba(232,119,46,.4)}
+.btn.primary:hover{background:#d8661f}
+.btn.ghost{border:1px solid rgba(255,255,255,.4);color:#fff}
+.btn.ghost:hover{background:rgba(255,255,255,.1)}
+.btn.outline{border:1px solid var(--line);color:var(--navy);background:#fff}
+.btn.outline:hover{border-color:var(--orange);color:var(--orange)}
+.hero .shot{border-radius:12px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.15)}
+.meta{display:flex;gap:22px;margin-top:26px;color:#b8c6d8;font-size:.9rem;flex-wrap:wrap}
+.meta b{color:#fff}
+
+/* sections */
+section{padding:80px 0}
+section.alt{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.eyebrow{color:var(--orange);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:.8rem}
+h2{font-size:clamp(1.7rem,3vw,2.3rem);margin:6px 0 12px;color:var(--navy)}
+.sub{color:var(--muted);max-width:720px;margin:0 0 40px;font-size:1.05rem}
+
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+@media(max-width:920px){.grid3{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.grid3{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow)}
+.card .ic{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;background:rgba(232,119,46,.12);color:var(--orange);font-size:1.35rem;margin-bottom:14px}
+.card h3{margin:0 0 6px;font-size:1.08rem;color:var(--navy)}
+.card p{margin:0;color:var(--muted);font-size:.96rem}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;counter-reset:s}
+@media(max-width:920px){.steps{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.steps{grid-template-columns:1fr}}
+.step{background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);padding:22px;position:relative}
+.step::before{counter-increment:s;content:counter(s);position:absolute;top:-14px;left:20px;width:30px;height:30px;border-radius:8px;background:var(--orange);color:#fff;font-weight:700;display:grid;place-items:center}
+.step h4{margin:8px 0 6px;color:var(--navy)}
+.step p{margin:0;color:var(--muted);font-size:.93rem}
+
+/* gallery */
+.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+@media(max-width:920px){.gallery{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.gallery{grid-template-columns:1fr}}
+.gallery figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);cursor:zoom-in;transition:transform .15s}
+.gallery figure:hover{transform:translateY(-3px)}
+.gallery img{aspect-ratio:16/10;object-fit:cover;width:100%;background:#000}
+.gallery figcaption{padding:12px 16px;font-size:.92rem;color:var(--muted)}
+.gallery figcaption b{color:var(--navy);display:block}
+.lightbox{position:fixed;inset:0;background:rgba(5,15,30,.88);display:none;align-items:center;justify-content:center;z-index:100;padding:30px;cursor:zoom-out}
+.lightbox.open{display:flex}
+.lightbox img{max-height:92vh;border-radius:10px}
+
+/* video */
+.video{border-radius:var(--radius);overflow:hidden;box-shadow:0 20px 50px rgba(11,37,69,.2);background:#000}
+.video video{width:100%;display:block}
+
+/* downloads */
+.dl{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+@media(max-width:920px){.dl{grid-template-columns:1fr}}
+.dl .card{display:flex;flex-direction:column}
+.dl .card p{flex:1;margin-bottom:18px}
+.tag{display:inline-block;font-size:.75rem;font-weight:700;padding:2px 8px;border-radius:6px;background:#eef3fa;color:var(--navy2);margin-bottom:10px}
+
+/* install */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+@media(max-width:920px){.two{grid-template-columns:1fr}}
+.two>*,.dl>*,.grid3>*,.hero .wrap>*{min-width:0}
+ol.clean{padding-left:20px;margin:0}
+ol.clean li{margin:6px 0;color:var(--ink)}
+code,pre{font-family:Consolas,"Cascadia Mono",monospace}
+code{overflow-wrap:anywhere;background:#eef3fa;padding:1px 6px;border-radius:5px;font-size:.9em}
+pre{background:var(--navy);color:#e6eef8;padding:14px 16px;border-radius:10px;overflow:auto;font-size:.9rem;margin:10px 0 0;white-space:pre-wrap;word-break:break-all}
+
+/* table */
+table{width:100%;border-collapse:collapse;font-size:.95rem;background:#fff;border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line)}
+th{background:var(--navy);color:#fff;font-weight:600}
+tr:last-child td{border-bottom:0}
+.lv{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:middle}
+
+footer{background:var(--navy);color:#b8c6d8;padding:36px 0;font-size:.9rem}
+footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+footer a{color:#fff}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/vdot-logo.png" alt="VDOT"> Project Mapper</a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#gallery">Screenshots</a>
+      <a href="#demo">Demo</a>
+      <a href="#download">Download</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/RobertRatliff-Bentley/VDOT_Project_Mapper">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <span class="pill">v1.1 &middot; Build 2026-12-16 &middot; MicroStation 2026 / OpenRoads Designer</span>
+      <h1>VDOT county PDF maps, <span>georeferenced to the LRS</span> in minutes</h1>
+      <p class="lead">VDOT Project Mapper takes any VDOT county road map PDF, aligns it to the VDOT LRS jurisdiction boundary, clips it, and places the map image, boundary, LRS routes, scale bar and north arrow in your DGN on VDOT levels.</p>
+      <div class="btns">
+        <a class="btn primary" href="https://github.com/RobertRatliff-Bentley/VDOT_Project_Mapper/releases/latest/download/VDOT_Project_Mapper_Installer.zip">&#11015; Download installer</a>
+        <a class="btn ghost" href="VDOT_Project_Mapper_1.1_Job_Aid.pdf">&#128214; Job Aid (PDF)</a>
+        <a class="btn ghost" href="#demo">&#9654; Watch demo</a>
+      </div>
+      <div class="meta">
+        <span><b>Python</b> + native <b>VBA</b></span>
+        <span><b>VDOT LRS</b> REST service</span>
+        <span><b>VA83-SF / VA83-NF</b></span>
+      </div>
+    </div>
+    <div class="shot"><img src="assets/app-aligned.jpg" alt="VDOT Project Mapper window with Scott County PDF aligned to the LRS boundary"></div>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <div class="eyebrow">Features</div>
+    <h2>Everything you need to put a county map in your project</h2>
+    <p class="sub">Built for VDOT designers and consultants who need an accurate, clipped base map tied to the state's Linear Referencing System.</p>
+    <div class="grid3">
+      <div class="card"><div class="ic">&#127919;</div><h3>Auto-align to the LRS</h3><p>Detects the county from the VDOT file name, fetches its boundary and fits the PDF automatically. Refine snaps to linework; fit quality is shown in pixels and feet.</p></div>
+      <div class="card"><div class="ic">&#128205;</div><h3>Tie points with rubber band</h3><p>Pick a point on the blue LRS boundary, then follow the rubber band to the matching spot on the PDF. Two points solve towns and inset maps.</p></div>
+      <div class="card"><div class="ic">&#9986;</div><h3>Clip to boundary or fence</h3><p>Masks the map outside the county, city or town. Draw a fence on the preview to place only your project area, which is faster and smaller.</p></div>
+      <div class="card"><div class="ic">&#128739;</div><h3>LRS routes by class</h3><p>Interstate, US Primary, State Primary, Secondary, Ramps &amp; Frontage, Urban &amp; Streets and Other routes, each on its own colored level.</p></div>
+      <div class="card"><div class="ic">&#128444;</div><h3>Sharp, georeferenced rasters</h3><p>Renders the map at 150-400 DPI as georeferenced PNG tiles cropped to the boundary, and can also attach the original PDF (off).</p></div>
+      <div class="card"><div class="ic">&#127991;</div><h3>LRS Item Types</h3><p>Routes and boundaries carry MicroStation Item Types (RouteName, RouteID, FIPS, District, etc.) for properties, reports and display rules.</p></div>
+      <div class="card"><div class="ic">&#128506;</div><h3>Counties, cities, towns &amp; districts</h3><p>Pick any Virginia jurisdiction or one of the 9 VDOT districts. Get VDOT county maps opens the VDOT maps site to download PDFs.</p></div>
+      <div class="card"><div class="ic">&#129517;</div><h3>Scale bar &amp; north arrow</h3><p>Annotation is placed automatically on VDOT_Map_Annotation, ready for plan sheets and exhibits.</p></div>
+      <div class="card"><div class="ic">&#127763;</div><h3>Modern UI, dark mode</h3><p>Card-based window with live preview, pan/zoom, progress percentage, saved alignments and one-click delete &amp; re-place (undoable).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="how">
+  <div class="wrap">
+    <div class="eyebrow">How it works</div>
+    <h2>Five steps from PDF to DGN</h2>
+    <p class="sub">The full walkthrough, with screenshots for each of the 28 steps, is in the <a href="VDOT_Project_Mapper_1.1_Job_Aid.pdf">Job Aid</a>.</p>
+    <div class="steps">
+      <div class="step"><h4>Set the GCS</h4><p>Give the DGN a geographic coordinate system: VA83-SF (South) or VA83-NF (North).</p></div>
+      <div class="step"><h4>Run the macro</h4><p>Load <code>VDOT_Project_Mapper.mvba</code> in VBA Manager and run <b>Main</b>, or use the Python version.</p></div>
+      <div class="step"><h4>Open the PDF</h4><p>Browse to a VDOT county map, e.g. <code>84_Scott_acc052323_PM.pdf</code>. The jurisdiction is auto-detected.</p></div>
+      <div class="step"><h4>Align</h4><p>Auto-align, Refine, or add tie points. Check the fit against the blue LRS overlay.</p></div>
+      <div class="step"><h4>Place</h4><p>Click <b>Place in MicroStation</b>. The map, boundary, routes, scale bar and north arrow land on VDOT levels.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="gallery">
+  <div class="wrap">
+    <div class="eyebrow">Screenshots</div>
+    <h2>See it in action</h2>
+    <p class="sub">Scott County and the Town of Gate City, from the v1.1 Job Aid. Click an image to enlarge it.</p>
+    <div class="gallery">
+      <figure><img loading="lazy" src="assets/placed-county.jpg" alt="Scott County placed with LRS routes"><figcaption><b>Whole county placed</b>Clipped to the LRS boundary with color-coded routes, scale bar and north arrow.</figcaption></figure>
+      <figure><img loading="lazy" src="assets/app-aligned.jpg" alt="Auto-aligned PDF"><figcaption><b>Auto-align</b>Fit 3.1 px mean, 65% on linework. Saved alignments are restored automatically.</figcaption></figure>
+      <figure><img loading="lazy" src="assets/fenced-detail.jpg" alt="Fenced project area detail"><figcaption><b>Fenced project area</b>LRS routes sit right on the PDF linework, at 200 DPI.</figcaption></figure>
+      <figure><img loading="lazy" src="assets/tie-points.jpg" alt="Tie points on the Gate City inset"><figcaption><b>Tie points</b>Gate City solved from the inset map with 2 tie points.</figcaption></figure>
+      <figure><img loading="lazy" src="assets/gate-city-load.jpg" alt="Loading the Gate City town boundary"><figcaption><b>Towns &amp; cities</b>Load any town boundary, such as Gate City (#221).</figcaption></figure>
+      <figure><img loading="lazy" src="assets/google-check.jpg" alt="Gate City LRS over Google Maps"><figcaption><b>Google Maps check</b>The georeferenced result lines up with the streets.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="demo">
+  <div class="wrap">
+    <div class="eyebrow">Demo</div>
+    <h2>Watch the full workflow</h2>
+    <p class="sub">Load a county PDF, align it to the LRS and place it in MicroStation.</p>
+    <div class="video">
+      <video controls preload="metadata" poster="assets/demo-poster.jpg">
+        <source src="assets/demo.mp4" type="video/mp4">
+        Your browser can't play this video. <a href="assets/demo.mp4">Download it</a>.
+      </video>
+    </div>
+  </div>
+</section>
+
+<section id="download">
+  <div class="wrap">
+    <div class="eyebrow">Download</div>
+    <h2>Get VDOT Project Mapper</h2>
+    <p class="sub">The offline installer includes the VBA macro, the Python tool and all Python wheels, so no internet is needed to install.</p>
+    <div class="dl">
+      <div class="card"><span class="tag">RECOMMENDED</span><h3>Offline installer (v1.1)</h3><p>Installs the macro into every Bentley Organization\Macros folder, plus the Python libraries.</p><a class="btn primary" href="https://github.com/RobertRatliff-Bentley/VDOT_Project_Mapper/releases/latest/download/VDOT_Project_Mapper_Installer.zip">&#11015; Installer .zip</a></div>
+      <div class="card"><span class="tag">JOB AID</span><h3>Step-by-step guide</h3><p>22 pages, 28 steps: setup, auto-align, placing, fences, town tie points, Google Maps check and troubleshooting.</p><div class="btns"><a class="btn outline" href="VDOT_Project_Mapper_1.1_Job_Aid.pdf">PDF</a><a class="btn outline" href="VDOT_Project_Mapper_1.1_Job_Aid.pptx">PowerPoint</a></div></div>
+      <div class="card"><span class="tag">SOURCE</span><h3>GitHub repository</h3><p>VBA source modules, the Python/PyQt5 tool, release notes and previous versions.</p><div class="btns"><a class="btn outline" href="https://github.com/RobertRatliff-Bentley/VDOT_Project_Mapper">Repository</a><a class="btn outline" href="https://github.com/RobertRatliff-Bentley/VDOT_Project_Mapper/releases">Releases</a></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="install">
+  <div class="wrap">
+    <div class="eyebrow">Install &amp; run</div>
+    <h2>Up and running</h2>
+    <div class="two">
+      <div class="card">
+        <h3>Install</h3>
+        <ol class="clean">
+          <li>Download and extract <code>VDOT_Project_Mapper_Installer.zip</code>.</li>
+          <li>Double-click <code>Install.bat</code> and allow Administrator access.</li>
+          <li>Restart MicroStation / OpenRoads Designer.</li>
+        </ol>
+        <p style="color:var(--muted);margin:14px 0 0">Custom or network Organization folder:</p>
+        <pre>powershell -ExecutionPolicy Bypass -File Install.ps1 -OrganizationPath "\\server\Bentley\Organization"</pre>
+      </div>
+      <div class="card">
+        <h3>Run</h3>
+        <p style="color:var(--muted);margin:0">Open a DGN with a geographic coordinate system, then key in:</p>
+        <pre>vba run [VDOT_Project_Mapper]modMain.Main</pre>
+        <p style="color:var(--muted);margin:14px 0 0">Python version:</p>
+        <pre>python load vdot_project_mapper.py</pre>
+        <p style="color:var(--muted);margin:14px 0 0">Requires MicroStation 2024+ or OpenRoads Designer 2025, plus internet access to the VDOT LRS REST services.</p>
+      </div>
+    </div>
+
+    <h3 style="color:var(--navy);margin:48px 0 14px">What gets placed</h3>
+    <div style="overflow-x:auto;border-radius:var(--radius)"><table>
+      <tr><th>Element</th><th>Level</th></tr>
+      <tr><td><span class="lv" style="background:#d11"></span>Jurisdiction boundary shapes</td><td><code>VDOT_LRS_Boundary</code></td></tr>
+      <tr><td><span class="lv" style="background:linear-gradient(90deg,#1d4ed8,#facc15,#22c55e,#c026d3)"></span>LRS routes by type (Interstate, Primary, Secondary, Ramps, Urban)</td><td><code>VDOT_LRS_Routes_*</code></td></tr>
+      <tr><td><span class="lv" style="background:#94a3b8"></span>Map image (clipped PNG tiles) and original PDF (off)</td><td><code>VDOT_PDF_Map</code></td></tr>
+      <tr><td><span class="lv" style="background:#0b2545"></span>Scale bar and north arrow</td><td><code>VDOT_Map_Annotation</code></td></tr>
+    </table></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>VDOT Project Mapper v1.1 &middot; Created by Robert Ratliff &middot; Build 2026-12-16</span>
+    <span>County maps: <a href="https://www.vdot.virginia.gov/travel-traffic/maps/">VDOT Maps</a> &middot; <a href="https://github.com/RobertRatliff-Bentley/VDOT_Project_Mapper">GitHub</a></span>
+  </div>
+</footer>
+
+<div class="lightbox" id="lb"><img alt=""></div>
+<script>
+const lb=document.getElementById('lb'),li=lb.querySelector('img');
+document.querySelectorAll('.gallery img').forEach(i=>i.addEventListener('click',()=>{li.src=i.src;li.alt=i.alt;lb.classList.add('open')}));
+lb.addEventListener('click',()=>lb.classList.remove('open'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')lb.classList.remove('open')});
+</script>
+</body>
+</html>

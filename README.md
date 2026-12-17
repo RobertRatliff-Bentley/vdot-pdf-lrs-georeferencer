@@ -8,6 +8,13 @@ Georeferences VDOT county PDF maps in MicroStation 2026 / OpenRoads Designer 25 
 
 https://github.com/user-attachments/assets/72b5b800-0210-4505-81ff-6975d6578522
 
+## Job Aid
+
+Step-by-step guide for the VBA macro (load and run, auto-align, tie points, placing at 200 DPI, fencing a project area, troubleshooting):
+
+- [Job Aid (PDF)](docs/VDOT_Project_Mapper_1.1_Job_Aid.pdf)
+- [Job Aid (PowerPoint)](docs/VDOT_Project_Mapper_1.1_Job_Aid.pptx)
+
 ## Versions
 - `vdot_project_mapper.py` - Python / PyQt5 tool (run with `python load vdot_project_mapper.py`).
 - `VDOT_Project_Mapper.mvba` - native VBA version, no Python needed (`vba run [VDOT_Project_Mapper]modMain.Main`). Source in `VDOT_Project_Mapper_src/`.
